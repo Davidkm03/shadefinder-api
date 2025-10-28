@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test CORS - ShadeFinder API</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px 10px 0;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .input-group {
+            margin: 15px 0;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #555;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Test CORS - ShadeFinder API</h1>
+        
+        <div class="input-group">
+            <label for="apiUrl">API URL:</label>
+            <input type="text" id="apiUrl" value="http://localhost:8000" placeholder="http://localhost:8000">
+        </div>
+
+        <div class="input-group">
+            <label>Nota:</label>
+            <div class="result info">
+                Este test debe ejecutarse desde un origen diferente al servidor API para probar CORS correctamente.
+                Por ejemplo, abrir este archivo directamente (file://) o servirlo desde otro puerto.
+            </div>
+        </div>
+
+        <button onclick="testGetProducts()">Test GET /api/products</button>
+        <button onclick="testGetProductByHandle()">Test GET /api/products?handle=foundation</button>
+        <button onclick="testCorsHeaders()">Test CORS Headers</button>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        function getApiUrl() {
+            return document.getElementById('apiUrl').value.trim();
+        }
+
+        function showResult(message, type = 'info') {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = `result ${type}`;
+            resultDiv.textContent = message;
+        }
+
+        async function testGetProducts() {
+            showResult('Probando GET /api/products...', 'info');
+            
+            try {
+                const response = await fetch(`${getApiUrl()}/api/products`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                const data = await response.json();
+                
+                // Check CORS headers
+                const corsHeader = response.headers.get('Access-Control-Allow-Origin');
+                
+                let message = '✅ Petición exitosa!\n\n';
+                message += `Status: ${response.status} ${response.statusText}\n`;
+                message += `Access-Control-Allow-Origin: ${corsHeader || 'NO PRESENT'}\n\n`;
+                message += `Productos encontrados: ${data.data ? data.data.length : 0}\n`;
+                message += `Total: ${data.meta ? data.meta.total : 'N/A'}\n\n`;
+                message += 'Datos de respuesta:\n';
+                message += JSON.stringify(data, null, 2).substring(0, 500) + '...';
+
+                showResult(message, 'success');
+            } catch (error) {
+                let message = '❌ Error en la petición:\n\n';
+                message += error.message + '\n\n';
+                message += 'Posibles causas:\n';
+                message += '- CORS no configurado correctamente\n';
+                message += '- Servidor API no está corriendo\n';
+                message += '- URL incorrecta\n';
+                message += '- Origen no permitido en config/cors.php';
+                
+                showResult(message, 'error');
+            }
+        }
+
+        async function testGetProductByHandle() {
+            showResult('Probando GET /api/products?handle=foundation...', 'info');
+            
+            try {
+                const response = await fetch(`${getApiUrl()}/api/products?handle=foundation`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                const data = await response.json();
+                const corsHeader = response.headers.get('Access-Control-Allow-Origin');
+                
+                let message = '✅ Petición exitosa!\n\n';
+                message += `Status: ${response.status} ${response.statusText}\n`;
+                message += `Access-Control-Allow-Origin: ${corsHeader || 'NO PRESENT'}\n\n`;
+                
+                if (data.product) {
+                    message += `Producto: ${data.product.title}\n`;
+                    message += `Handle: ${data.product.handle}\n`;
+                    message += `Variantes: ${data.product.variants.length}\n\n`;
+                } else if (data.error) {
+                    message += `Error: ${data.error}\n\n`;
+                }
+                
+                message += 'Datos de respuesta:\n';
+                message += JSON.stringify(data, null, 2).substring(0, 500) + '...';
+
+                showResult(message, data.error ? 'error' : 'success');
+            } catch (error) {
+                let message = '❌ Error en la petición:\n\n';
+                message += error.message;
+                
+                showResult(message, 'error');
+            }
+        }
+
+        async function testCorsHeaders() {
+            showResult('Probando headers CORS con OPTIONS preflight...', 'info');
+            
+            try {
+                // Hacer una petición OPTIONS (preflight)
+                const response = await fetch(`${getApiUrl()}/api/products`, {
+                    method: 'OPTIONS',
+                    headers: {
+                        'Access-Control-Request-Method': 'GET',
+                        'Access-Control-Request-Headers': 'Content-Type',
+                    },
+                });
+
+                let message = '✅ Preflight request completado!\n\n';
+                message += `Status: ${response.status} ${response.statusText}\n\n`;
+                message += 'Headers CORS:\n';
+                message += `- Allow-Origin: ${response.headers.get('Access-Control-Allow-Origin') || 'NO PRESENT'}\n`;
+                message += `- Allow-Methods: ${response.headers.get('Access-Control-Allow-Methods') || 'NO PRESENT'}\n`;
+                message += `- Allow-Headers: ${response.headers.get('Access-Control-Allow-Headers') || 'NO PRESENT'}\n`;
+                message += `- Max-Age: ${response.headers.get('Access-Control-Max-Age') || 'NO PRESENT'}\n`;
+                message += `- Allow-Credentials: ${response.headers.get('Access-Control-Allow-Credentials') || 'NO PRESENT'}\n\n`;
+                
+                message += 'Verificación:\n';
+                const allowOrigin = response.headers.get('Access-Control-Allow-Origin');
+                const allowMethods = response.headers.get('Access-Control-Allow-Methods');
+                
+                if (allowOrigin) {
+                    message += '✓ Access-Control-Allow-Origin está presente\n';
+                } else {
+                    message += '✗ Access-Control-Allow-Origin NO está presente\n';
+                }
+                
+                if (allowMethods && allowMethods.includes('GET') && allowMethods.includes('POST')) {
+                    message += '✓ Métodos GET y POST permitidos\n';
+                } else {
+                    message += '✗ Métodos GET/POST no configurados correctamente\n';
+                }
+
+                showResult(message, allowOrigin ? 'success' : 'error');
+            } catch (error) {
+                let message = '❌ Error en preflight request:\n\n';
+                message += error.message;
+                
+                showResult(message, 'error');
+            }
+        }
+
+        // Mostrar información inicial
+        window.addEventListener('load', () => {
+            showResult(
+                'Listo para probar CORS!\n\n' +
+                'Origen actual: ' + window.location.origin + '\n\n' +
+                'Haz clic en los botones arriba para probar diferentes endpoints.\n\n' +
+                'Nota: Para ver CORS en acción, este archivo debe ejecutarse desde\n' +
+                'un origen diferente al servidor API (por ejemplo, file:// o localhost:3000)',
+                'info'
+            );
+        });
+    </script>
+</body>
+</html>
